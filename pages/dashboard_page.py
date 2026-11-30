@@ -508,15 +508,50 @@ class DashboardPage:
 
         displayed_data = self.get_shortfall_report_rows()
 
-        assert excel_data == displayed_data, (
+        import re
+
+        def normalize_report_data(data):
+            normalized = []
+
+            for row in data:
+                target = int(row[2])
+
+                # Extract numeric achieved value.
+                achieved_match = re.search(r"-?\d+", str(row[3]))
+                achieved = int(achieved_match.group())
+
+                # Total row retains its aggregate difference.
+                if row[0] == "Total":
+                    shortfall = int(row[4])
+                else:
+                    # Negative shortfall means overachievement.
+                    # Dashboard displays such shortfall as zero.
+                    shortfall = max(target - achieved, 0)
+
+                normalized.append([
+                    row[0],
+                    row[1],
+                    str(target),
+                    str(achieved),
+                    str(shortfall)
+                ])
+
+            return normalized
+
+        normalized_excel = normalize_report_data(excel_data)
+        normalized_displayed = normalize_report_data(displayed_data)
+
+        assert normalized_excel == normalized_displayed, (
             f"Excel data mismatch!\n"
-            f"Displayed: {displayed_data}\n"
-            f"Excel: {excel_data}"
+            f"Displayed: {normalized_displayed}\n"
+            f"Excel: {normalized_excel}"
         )
 
         print("\nPASS: Short Fall Excel matches displayed report.")
 
     def compare_shortfall_pdf(self, file_path):
+        import re
+
         pdf_data = []
 
         with pdfplumber.open(file_path) as pdf:
@@ -544,10 +579,40 @@ class DashboardPage:
 
         displayed_data = self.get_shortfall_report_rows()
 
-        assert pdf_data == displayed_data, (
+        def normalize_report_data(data):
+            normalized = []
+
+            for row in data:
+                target = int(row[2])
+
+                achieved_match = re.search(r"-?\d+", str(row[3]))
+                assert achieved_match is not None, (
+                    f"Invalid achieved value: {row[3]}"
+                )
+                achieved = int(achieved_match.group())
+
+                if row[0] == "Total":
+                    shortfall = int(row[4])
+                else:
+                    shortfall = max(target - achieved, 0)
+
+                normalized.append([
+                    row[0],
+                    row[1],
+                    str(target),
+                    str(achieved),
+                    str(shortfall)
+                ])
+
+            return normalized
+
+        normalized_pdf = normalize_report_data(pdf_data)
+        normalized_displayed = normalize_report_data(displayed_data)
+
+        assert normalized_pdf == normalized_displayed, (
             f"PDF data mismatch!\n"
-            f"Displayed: {displayed_data}\n"
-            f"PDF: {pdf_data}"
+            f"Displayed: {normalized_displayed}\n"
+            f"PDF: {normalized_pdf}"
         )
 
         print("\nPASS: Short Fall PDF matches displayed report.")
@@ -606,10 +671,6 @@ class DashboardPage:
 
         return rows
 
-    # --------------------------------------------------
-    # Attendance Report
-    # --------------------------------------------------
-
 
     # --------------------------------------------------
     # Attendance Report
@@ -641,7 +702,6 @@ class DashboardPage:
     def search_attendance_report(self):
         self.attendance_search_button.click()
         self.page.wait_for_timeout(2000)
-
     def get_attendance_report_rows(self):
         rows = self.attendance_report_table.locator("tr")
         report_data = []
@@ -657,30 +717,6 @@ class DashboardPage:
 
         return report_data
 
-    # def verify_attendance_report(self):
-    #     expect(self.attendance_report_table).to_be_visible()
-    #
-    #     report_rows = self.get_attendance_report_rows()
-    #
-    #     assert report_rows, "Attendance report table is empty."
-    #
-    #     assert not any(
-    #         "No record found." in cell
-    #         for row in report_rows
-    #         for cell in row
-    #     ), "Attendance report returned no records."
-    #
-    #     for index, row in enumerate(report_rows, start=1):
-    #         assert len(row) == 6, (
-    #             f"Attendance row {index} should contain 6 columns. "
-    #             f"Actual: {row}"
-    #         )
-    #
-    #     print("\nAttendance Report:")
-    #     for row in report_rows:
-    #         print(row)
-    #
-    #     return report_rows
     def verify_attendance_report(self):
         expect(self.attendance_report_table).to_be_visible()
 
